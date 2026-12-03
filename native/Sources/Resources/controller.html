@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="车控">
+<meta name="theme-color" content="#0b0d10">
+<title>车控</title>
+<style>
+:root{
+  --bg:#0b0d10; --card:#15191f; --card2:#1b2027; --line:#232a33;
+  --txt:#e9eef5; --dim:#8b96a5; --green:#2fd06f; --red:#ff5a5f; --blue:#4a9eff; --amber:#ffb020;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC",sans-serif;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none}
+body{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px);overflow-x:hidden}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.title{font-size:15px;color:var(--dim);letter-spacing:.4px}
+.name{font-size:22px;font-weight:700;margin-top:2px}
+.pill{font-size:12px;padding:6px 10px;border-radius:999px;background:var(--card2);color:var(--dim);flex:none}
+.pill.ok{color:var(--green)} .pill.bad{color:var(--red)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0;overflow:hidden}
+.k{font-size:12px;color:var(--dim);margin-bottom:8px}
+.v{font-size:26px;font-weight:700;line-height:1.1;white-space:nowrap}
+.v small{font-size:13px;font-weight:500;color:var(--dim);margin-left:3px}
+.v.on{color:var(--green)} .v.off{color:var(--dim)} .v.warn{color:var(--amber)} .v.err{color:var(--red)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row:last-child{border-bottom:none}
+.row span:first-child{flex:none}
+.row span:last-child{color:var(--dim);font-size:14px;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:16px 0 12px}
+button.app{appearance:none;border:none;border-radius:18px;padding:20px 0;font-size:17px;font-weight:650;color:#fff;
+  background:var(--card2);display:flex;flex-direction:column;align-items:center;gap:7px;transition:transform .08s,opacity .2s}
+button.app:active{transform:scale(.97)}
+button.app svg{width:28px;height:28px}
+button.unlock{background:linear-gradient(160deg,#1d5cff,#1a3ecf)}
+button.lock{background:linear-gradient(160deg,#2b333d,#1a2027);border:1px solid #333c47}
+button.engine{background:linear-gradient(160deg,#8a5a12,#5c3a0c);border:1px solid #6d4a16}
+button.stop{background:linear-gradient(160deg,#3a2026,#241318);border:1px solid #4a2a30}
+button.app[disabled]{opacity:.45}
+.sec{margin:22px 0 10px;font-size:12px;color:var(--dim);letter-spacing:.5px}
+.link{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:16px;text-decoration:none;color:var(--txt);font-size:15px}
+.link:active{opacity:.7}
+.foot{margin-top:20px;font-size:12px;color:#5f6a78;line-height:1.6;text-align:center}
+details{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 16px}
+summary{padding:14px 0;font-size:13px;color:var(--dim);list-style:none}
+pre{margin:0 0 14px;font-size:11px;color:#9aa6b5;white-space:pre-wrap;word-break:break-all;max-height:280px;overflow:auto}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%) translateY(20px);
+  background:#20262e;border:1px solid #2f3944;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;
+  opacity:0;pointer-events:none;transition:.25s;max-width:86%;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.spin{animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="title">我的车</div>
+    <div class="name" id="carName">加载中…</div>
+  </div>
+  <div class="pill" id="pill">连接中</div>
+</header>
+
+<div class="grid">
+  <div class="card" onclick="refresh(true)" style="cursor:pointer">
+    <div class="k">车门锁</div>
+    <div class="v" id="lockState">—</div>
+  </div>
+  <div class="card">
+    <div class="k">油量 / 续航</div>
+    <div class="v" id="fuel">—</div>
+  </div>
+</div>
+
+<div class="acts">
+  <button class="app unlock" id="btnUnlock">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+    解锁
+  </button>
+  <button class="app lock" id="btnLock">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    上锁
+  </button>
+</div>
+
+<div class="acts" style="margin-top:0">
+  <button class="app engine" id="btnStart">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h3l2-4h4l2 4h3v6H5z"/><path d="M13 6V3"/></svg>
+    启动发动机
+  </button>
+  <button class="app stop" id="btnStop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 7v5"/></svg>
+    熄火
+  </button>
+</div>
+<div id="engineHint" style="display:none;font-size:12px;color:#8b96a5;margin:-2px 0 6px;text-align:center">
+  远程启动：接口已定位（engineState），参数结构待抓包确认
+</div>
+
+<div class="sec">车辆状态</div>
+<div class="card" style="padding:6px 16px">
+  <div class="row"><span>发动机</span><span id="sEngine">—</span></div>
+  <div class="row"><span>空调</span><span id="sAir">—</span></div>
+  <div class="row"><span>车窗</span><span id="sWin">—</span></div>
+  <div class="row"><span>后备箱 / 前舱盖</span><span id="sTrunk">—</span></div>
+  <div class="row"><span>天窗</span><span id="sRoof">—</span></div>
+  <div class="row"><span>里程</span><span id="sOdo">—</span></div>
+  <div class="row"><span>平均油耗</span><span id="sFuelAvg">—</span></div>
+  <div class="row"><span>胎压 (前/后)</span><span id="sTyre">—</span></div>
+  <div class="row"><span>更新时间</span><span id="sTime">—</span></div>
+</div>
+
+<div class="sec">位置</div>
+<a class="link" id="mapLink" href="#">
+  <span id="posText">—</span>
+  <span style="color:var(--blue)">导航 ›</span>
+</a>
+
+<details>
+  <summary>原始数据</summary>
+  <pre id="raw">—</pre>
+</details>
+
+<div class="foot" id="foot"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let last = null, timer = null, seq = 0, pending = {};
+
+function bridge(path, body) {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending[id] = { resolve: resolve, reject: reject };
+    setTimeout(() => {
+      if (pending[id]) { delete pending[id]; reject(new Error('请求超时')); }
+    }, 35000);
+    const param = body || null;
+    // 原生壳（WKWebView）走 messageHandler；Scriptable 走自定义 URL 方案
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.chery) {
+      window.webkit.messageHandlers.chery.postMessage({ id: id, action: path, param: param });
+    } else {
+      location.href = 'chx://' + id + '/' + encodeURIComponent(path) + '/' +
+        encodeURIComponent(JSON.stringify(param));
+    }
+  });
+}
+window.__onReply = function (id, payload) {
+  const p = pending[id];
+  if (!p) return;
+  delete pending[id];
+  if (payload && payload.ok) p.resolve(payload.data);
+  else p.reject(new Error((payload && payload.error) || '执行失败'));
+};
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+function yesno(v, onText, offText) {
+  if (v === null || v === undefined) return '未知';
+  return v ? onText : offText;
+}
+function fmtTime(s) {
+  if (!s) return '未知';
+  return s.length > 16 ? s.slice(5, 16) : s;
+}
+
+async function refresh(force) {
+  const pill = $('pill');
+  pill.textContent = '刷新中';
+  pill.className = 'pill';
+  try {
+    const d = await bridge('status', { force: !!force });
+    render(d);
+    pill.textContent = '已连接';
+    pill.className = 'pill ok';
+  } catch (e) {
+    pill.textContent = '离线';
+    pill.className = 'pill bad';
+    toast('刷新失败：' + ((e && e.message) || e));
+  }
+}
+
+function render(d) {
+  last = d;
+  $('carName').textContent = d.vehicleName || d.vin || '我的车';
+
+  const locked = d.locked;
+  const lockEl = $('lockState');
+  lockEl.textContent = locked === null ? '未知' : (locked ? '已上锁' : '未上锁');
+  lockEl.className = 'v ' + (locked === null ? 'off' : (locked ? 'on' : 'warn'));
+
+  $('fuel').innerHTML = (d.fuel === null ? '—' : d.fuel + '<small>%</small>') +
+    (d.range !== null && d.range !== undefined ? '<small style="margin-left:6px">' + d.range + ' km</small>' : '');
+
+  $('sEngine').textContent = yesno(d.engine, '运行中', '已熄火');
+  $('sAir').textContent = yesno(d.aircon, '开启', '关闭');
+
+  const win = d.windows || {};
+  const openWin = Object.keys(win).filter(k => win[k] === true).length;
+  const knownWin = Object.keys(win).filter(k => win[k] !== null).length;
+  $('sWin').textContent = knownWin === 0 ? '未知' : (openWin ? openWin + ' 扇未关' : '全部关闭');
+
+  const trunk = d.doors ? d.doors.trunk : null;
+  const hood = d.doors ? d.doors.hood : null;
+  $('sTrunk').textContent = '后备箱' + yesno(trunk, '开', '关') + ' / 前舱盖' + yesno(hood, '开', '关');
+  $('sRoof').textContent = d.sunroof === null ? '未知' : (d.sunroof ? '开启' : '关闭');
+
+  $('sOdo').textContent = d.odometer === null ? '—' : d.odometer.toLocaleString('en-US') + ' km';
+  $('sFuelAvg').textContent = d.avgFuel ? d.avgFuel + ' L/100km' : '—';
+
+  const t = d.tyre || {};
+  const tp = [t.fl, t.fr, t.rl, t.rr].map(x => x === null ? '—' : Math.round(x / 10) / 10).join(' / ');
+  const low = [t.fl, t.fr, t.rl, t.rr].some(x => x !== null && x < 190);
+  $('sTyre').innerHTML = tp + ' <span style="color:' + (low ? 'var(--red)' : 'var(--dim)') + '">bar</span>';
+
+  $('sTime').textContent = fmtTime(d.updatedAt);
+
+  const p = d.pos || {};
+  if (p.lat && p.lon) {
+    $('posText').textContent = (+p.lat).toFixed(5) + ', ' + (+p.lon).toFixed(5);
+    $('mapLink').href = 'https://maps.apple.com/?ll=' + p.lat + ',' + p.lon + '&q=' + encodeURIComponent('我的车');
+    $('mapLink').style.display = 'flex';
+  } else {
+    $('posText').textContent = '暂无定位';
+    $('mapLink').href = '#';
+  }
+
+  $('raw').textContent = JSON.stringify(d.raw || d, null, 1);
+
+  const ready = d.engineReady !== false;
+  ['btnStart', 'btnStop'].forEach(id => { $(id).disabled = !ready; $(id).style.opacity = ready ? '' : '.45'; });
+  $('engineHint').style.display = ready ? 'none' : 'block';
+
+  if (d.tokenExp) {
+    const days = (d.tokenExp - Date.now() / 1000) / 86400;
+    $('foot').textContent = days > 0
+      ? '登录凭证剩余 ' + days.toFixed(1) + ' 天，到期后需更新脚本里的 token'
+      : '登录凭证已过期，请更新脚本里的 token';
+  }
+}
+
+async function sendDoor(action) {
+  const btn = action === 'unlock' ? $('btnUnlock') : $('btnLock');
+  btn.disabled = true;
+  const old = btn.innerHTML;
+  btn.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 1-9 9"/></svg>下发中';
+  try {
+    await bridge('door', { action: action });
+    toast(action === 'unlock' ? '解锁指令已下发' : '上锁指令已下发');
+    setTimeout(() => refresh(true), 4000);
+  } catch (e) {
+    toast('失败：' + ((e && e.message) || e));
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = old;
+  }
+}
+
+let armed = null, armTimer = null;
+function disarm() {
+  clearTimeout(armTimer);
+  armed = null;
+  ['btnStart', 'btnStop'].forEach(id => {
+    const b = $(id);
+    b.classList.remove('armed');
+    b.innerHTML = b.dataset.label;
+  });
+}
+function armThen(btn, action, label, run) {
+  if (armed === action) { disarm(); run(); return; }
+  disarm();
+  armed = action;
+  btn.dataset.label = btn.dataset.label || btn.innerHTML;
+  btn.classList.add('armed');
+  btn.innerHTML = label;
+  armTimer = setTimeout(disarm, 5000);
+}
+
+async function sendEngine(action) {
+  const btn = action === 'start' ? $('btnStart') : $('btnStop');
+  btn.disabled = true;
+  btn.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 1-9 9"/></svg>下发中';
+  try {
+    await bridge('engine', { action: action });
+    toast(action === 'start' ? '启动指令已下发' : '熄火指令已下发');
+    setTimeout(() => refresh(true), 8000);
+  } catch (e) {
+    toast('失败：' + ((e && e.message) || e));
+  } finally {
+    btn.disabled = !CFG_READY();
+    btn.innerHTML = btn.dataset.label || btn.innerHTML;
+  }
+}
+
+function CFG_READY() { return !(last && last.engineReady === false); }
+
+$('btnUnlock').onclick = () => sendDoor('unlock');
+$('btnLock').onclick = () => sendDoor('lock');
+
+$('btnStart').onclick = () => {
+  if (!CFG_READY()) return;
+  armThen($('btnStart'), 'start', '再点一次启动', () => sendEngine('start'));
+};
+$('btnStop').onclick = () => {
+  if (!CFG_READY()) return;
+  armThen($('btnStop'), 'stop', '再点一次熄火', () => sendEngine('stop'));
+};
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(false); });
+
+refresh(true);
+timer = setInterval(() => refresh(false), 60000);
+
+</script>
+</body>
+</html>

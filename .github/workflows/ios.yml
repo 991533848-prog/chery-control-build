@@ -1,0 +1,65 @@
+name: build-ipa
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "native/**"
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inject credentials
+        working-directory: native
+        env:
+          CHERY_TOKEN: ${{ secrets.CHERY_TOKEN }}
+          CHERY_SECRET: ${{ secrets.CHERY_SECRET }}
+        run: |
+          cat > Sources/Secrets.swift <<EOF
+          enum Secrets {
+              static let cheryToken = "$CHERY_TOKEN"
+              static let cherySecret = "$CHERY_SECRET"
+          }
+          EOF
+          wc -c Sources/Secrets.swift
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: native
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: native
+        run: |
+          xcodebuild \
+            -project CheryControl.xcodeproj \
+            -scheme CheryControl \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build
+
+      - name: Package IPA
+        working-directory: native
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/CheryControl.app out/Payload/
+          cd out
+          zip -qry ../CheryControl-unsigned.ipa Payload
+          ls -lh ../CheryControl-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CheryControl-unsigned-ipa
+          path: native/CheryControl-unsigned.ipa
+          retention-days: 30
