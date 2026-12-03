@@ -1,0 +1,9 @@
+name: probe-mac
+on:
+  push:
+    paths: [".github/workflows/probe-mac.yml"]
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - run: sw_vers
